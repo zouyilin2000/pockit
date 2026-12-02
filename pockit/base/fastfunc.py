@@ -272,12 +272,13 @@ class FastFunc:
         deco = _deco_F(self._fastmath, self._cache is not None)
         head = "def F(x, n):\n"
         body = "    r = empty(n, dtype=float64)\n"
+        body += "    for i in range(n):\n"
         common_expr = sp.cse(
             expr, optimizations="basic", symbols=sp.numbered_symbols("ce")
         )
         for cse_symbol, cse_expr in common_expr[0]:
-            body += f"    {cse_symbol} = {_code_basic(cse_expr, self.__expand_opt)}\n"
-        body += f"    r[:] = {_code_basic(common_expr[1][0], self.__expand_opt)}\n"
+            body += f"        {cse_symbol} = {_code_basic(cse_expr, self.__expand_opt)}\n"
+        body += f"        r[i] = {_code_basic(common_expr[1][0], self.__expand_opt)}\n"
         body += "    return r\n\n"
         return deco + head + body
 
@@ -285,13 +286,16 @@ class FastFunc:
         deco = _deco_GH(self._fastmath, self._cache is not None)
         head = f"def {name}(x, n):\n"
         body = f"    r = empty(({len(exprs)}, n), dtype=float64)\n"
+        if not exprs:
+            return deco + head + body + "    return r\n\n"
+        body += "    for i in range(n):\n"
         expr_common = sp.cse(
             exprs, optimizations="basic", symbols=sp.numbered_symbols("ce")
         )
         for cse_symbol, cse_expr in expr_common[0]:
-            body += f"    {cse_symbol} = {_code_basic(cse_expr, self.__expand_opt)}\n"
+            body += f"        {cse_symbol} = {_code_basic(cse_expr, self.__expand_opt)}\n"
         for row, expr in enumerate(expr_common[1]):
-            body += f"    r[{row}] = {_code_basic(expr, self.__expand_opt)}\n"
+            body += f"        r[{row}, i] = {_code_basic(expr, self.__expand_opt)}\n"
         body += "    return r\n\n"
         return deco + head + body
 
@@ -303,7 +307,7 @@ class FastFunc:
         )
 
         for i in range(len(self._args) - 1, -1, -1):
-            code = code.replace(f"xbN4dRhrnN{i}", f"x[{i}*n:{i + 1}*n]")
+            code = code.replace(f"xbN4dRhrnN{i}", f"x[{i}*n+i]")
 
         return code
 
